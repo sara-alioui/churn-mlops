@@ -7,7 +7,7 @@ on:
 jobs:
   modele-api:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
@@ -45,14 +45,26 @@ jobs:
         run: docker build -t churn-api:1.0 .
 
       - name: Tester l'image Docker
+        timeout-minutes: 5
         run: |
           docker run -d --name churn-api -p 8000:8000 churn-api:1.0
+          ok=0
           for i in $(seq 1 30); do
-            curl -sf http://127.0.0.1:8000/health && break
+            if curl -sf --connect-timeout 3 --max-time 5 http://127.0.0.1:8000/health; then
+              ok=1
+              break
+            fi
+            echo "API pas encore prête (tentative $i)"
             sleep 2
           done
-          curl -sf http://127.0.0.1:8000/health
-          RESP=$(curl -sf -X POST http://127.0.0.1:8000/predict \
+          if [ "$ok" != "1" ]; then
+            echo "API injoignable après 30 tentatives"
+            docker ps -a
+            docker logs churn-api
+            exit 1
+          fi
+          echo ""
+          RESP=$(curl -sf --max-time 10 -X POST http://127.0.0.1:8000/predict \
             -H "Content-Type: application/json" \
             -d '{"anciennete_mois": 2, "contrat": "Mensuel", "forfait": "Prepaye", "region": "Nord", "charges_mensuelles": 120.5, "data_go_mois": 10.0, "nb_appels_service_client": 5}')
           echo "$RESP"
@@ -65,7 +77,7 @@ jobs:
 
   dags-airflow:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
