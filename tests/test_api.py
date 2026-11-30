@@ -31,7 +31,7 @@ CLIENT_A_RISQUE = {
 def test_health(client):
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json()["status"] == "ok"
+    assert r.json()["status"] == "KO"  # TEST CASSÉ VOLONTAIREMENT
 
 
 def test_probabilite_dans_0_1(client):
